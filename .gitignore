@@ -1,1 +1,14 @@
-__pycache__/ and .venv/.
+# Database credentials
+.env
+.env.local
+
+# IDE files
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

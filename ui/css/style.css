@@ -1,22 +1,4 @@
-body {
-    margin: 0;
-    font-family: Arial, sans-serif;
-    background-color: #f4f6f8;
-}
-
-header {
-    background-color: #1e3a5f;
-    color: white;
-    padding: 20px;
-    text-align: center;
-}
-
-main {
-    padding: 20px;
-}
-
-#map {
-    height: 550px;
-    width: 100%;
-    border-radius: 10px;
-}
+body { margin: 0; font-family: Arial, sans-serif; background: #f4f6f8; }
+header { background: #1e3a5f; color: white; padding: 20px; text-align: center; }
+main { padding: 20px; }
+#map { height: 550px; border-radius: 10px; }
