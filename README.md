@@ -5,13 +5,11 @@ Developed by Carlos Silva and Diego Zalles.
 Overview
 CedarActive helps users discover recreational sports events in Cedar City, Utah. The Assignment 4 prototype implements the Find a Sports Event use case using fictional JSON data.
 Live demonstration
-Render deployment is in progress. Public URL and successful end-to-end verification are pending. The deployed PHP endpoint retrieves three events, but a PHP header warning currently prevents the browser from parsing the response. A fix has been proposed and must be retested.
-Run locally
-1. Install XAMPP with PHP 8.x and Apache. Install Git if cloning.
-2. From a terminal, run cd C:/xampp/htdocs and git clone https://github.com/Silvacar005/CedarActive.git (or download and extract the repository there as CedarActive).
-3. Use the branch containing the working prototype; after reviewed merges, use main.
-4. Start Apache in XAMPP. MySQL is not required.
-5. Open http://localhost/CedarActive/ui/ in a browser. Internet access is required for Leaflet and OpenStreetMap tiles.
+Open CedarActive on Render
+
+Access the prototype directly through your browser. No local installation, XAMPP, PHP configuration, or MySQL server is required. An internet connection is needed for the interactive map. Free Render hosting may take a moment to wake up after inactivity.
+
+The deployed PHP endpoint has successfully retrieved all three sample events. Final verification of the browser-side event loading fix is pending.
 Features and testing
 - Interactive map and event markers with location, address, date, time and available spots.
 - Sport, date and time filters; reset filters; clear no-results message.
