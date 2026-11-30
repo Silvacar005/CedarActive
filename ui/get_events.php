@@ -1,9 +1,7 @@
-
 <?php
+header('Content-Type: application/json');
 
 require_once __DIR__ . '/../event_catalog_service/EventCatalog.php';
-
-header('Content-Type: application/json');
 
 try {
     $catalog = new EventCatalog();
