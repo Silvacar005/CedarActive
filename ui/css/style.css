@@ -1,4 +1,109 @@
-body { margin: 0; font-family: Arial, sans-serif; background: #f4f6f8; }
-header { background: #1e3a5f; color: white; padding: 20px; text-align: center; }
-main { padding: 20px; }
-#map { height: 550px; border-radius: 10px; }
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background-color: #f4f6f5;
+    color: #222;
+}
+
+header {
+    background-color: #174d38;
+    color: white;
+    padding: 25px;
+    text-align: center;
+}
+
+header h1 {
+    margin: 0;
+    font-size: 36px;
+}
+
+header p {
+    margin-bottom: 0;
+}
+
+main {
+    max-width: 1200px;
+    margin: 25px auto;
+    padding: 0 20px;
+}
+
+.filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    background-color: white;
+    padding: 20px;
+    border-radius: 8px;
+}
+
+label {
+    font-weight: bold;
+}
+
+select {
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    font-size: 15px;
+}
+
+button {
+    background-color: #174d38;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    padding: 11px 20px;
+    cursor: pointer;
+    font-size: 15px;
+}
+
+button:hover {
+    background-color: #246b4e;
+}
+
+#eventMessage {
+    font-weight: bold;
+    padding: 10px 0;
+}
+
+#map {
+    height: 500px;
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+}
+
+.leaflet-popup-content h3 {
+    color: #174d38;
+    margin-top: 0;
+}
+
+footer {
+    text-align: center;
+    background-color: #174d38;
+    color: white;
+    padding: 15px;
+    margin-top: 30px;
+}
+
+input[type="date"],
+input[type="time"] {
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    font-size: 15px;
+}
+
+#resetButton {
+    background-color: #666;
+}
+
+#resetButton:hover {
+    background-color: #444;
+}
