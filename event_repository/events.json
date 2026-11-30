@@ -1,0 +1,48 @@
+
+[
+    {
+        "eventId": "1",
+        "sport": "Soccer",
+        "date": "2026-12-10",
+        "time": "16:00",
+        "maxPlayers": 22,
+        "participantCount": 12,
+        "location": {
+            "locationId": "1",
+            "name": "Soccer Field",
+            "address": "Cedar City, Utah",
+            "latitude": 37.6775,
+            "longitude": -113.0619
+        }
+    },
+    {
+        "eventId": "2",
+        "sport": "Basketball",
+        "date": "2026-12-11",
+        "time": "17:00",
+        "maxPlayers": 10,
+        "participantCount": 6,
+        "location": {
+            "locationId": "2",
+            "name": "Basketball Court",
+            "address": "Cedar City, Utah",
+            "latitude": 37.6820,
+            "longitude": -113.0650
+        }
+    },
+    {
+        "eventId": "3",
+        "sport": "Volleyball",
+        "date": "2026-12-12",
+        "time": "15:00",
+        "maxPlayers": 12,
+        "participantCount": 8,
+        "location": {
+            "locationId": "3",
+            "name": "Volleyball Court",
+            "address": "Cedar City, Utah",
+            "latitude": 37.6730,
+            "longitude": -113.0700
+        }
+    }
+]
