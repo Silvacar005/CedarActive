@@ -1,0 +1,11 @@
+
+.git
+.github
+.env
+.env.*
+.vscode
+.idea
+database/
+docs/
+tests/
+*.log
