@@ -19,3 +19,14 @@ CREATE TABLE IF NOT EXISTS sports_events (
  CHECK (max_players > 0),
  CHECK (participant_count BETWEEN 0 AND max_players)
 );
+CREATE TABLE IF NOT EXISTS event_participants (
+ participation_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ event_id INT NOT NULL,
+ player_key VARCHAR(64) NOT NULL,
+ joined_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE KEY unique_event_player (event_id, player_key),
+ INDEX idx_event_participant (event_id),
+ CONSTRAINT fk_event_participant
+ FOREIGN KEY (event_id) REFERENCES sports_events(event_id)
+ ON DELETE CASCADE
+);

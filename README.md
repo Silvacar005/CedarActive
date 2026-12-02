@@ -5,7 +5,48 @@ CS 2450 — Software Engineering | Southern Utah University
 Developed by Carlos Silva and Diego Zalles.
 
 ## Overview
-CedarActive helps users discover recreational sports events in Cedar City, Utah. The Assignment 4 prototype implements the Find a Sports Event use case using fictional JSON data.
+CedarActive helps users discover and create recreational sports events in Cedar City and other Iron County communities. The website uses TiDB Cloud through PHP repositories and a Render-hosted Apache container.
+
+## Implementation status
+- Homepage map and sport/date/time filtering
+- Create-event form with server-side validation and CSRF protection
+- Event joining with a session-based anonymous participant key
+- Atomic capacity updates protected by database transactions and row locks
+- Duplicate join prevention and short repeated-action cooldown
+- Responsive homepage and event popups
+- Verified Iron County venue names and coordinates in seed data
+
+## Supported sports
+Soccer, basketball, volleyball, tennis, pickleball, baseball, softball, football, running, cycling, and golf.
+
+## Database setup
+The application reads `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` from environment variables. Render should contain Carlos's TiDB credentials; do not commit credentials or `.env` files.
+
+Run `database/schema.sql`, then `database/seed.sql` when initializing a new development database. Existing TiDB databases need the `event_participants` table created once from the schema. The join transaction locks the selected event row, rechecks capacity, rejects duplicate participant keys, inserts participation, and increments `participant_count` atomically.
+
+## Spam and misuse protections
+- CSRF token for event creation and joining
+- One-minute event creation cooldown
+- Ten-second join cooldown
+- Session-generated player key to prevent joining the same event twice
+- Server-side sport, location, date, time, capacity, and method validation
+
+The session key is a lightweight prototype identity, not authentication. It can change in a private browsing session or after a session expires.
+
+## Venue verification
+Real venue names and coordinates used in `database/seed.sql` were checked with OpenStreetMap in December 2026. The seed addresses are intentionally limited to Cedar City and Iron County rather than presenting unverified street addresses.
+
+## Testing checklist
+1. Open the homepage and verify every supported sport appears in the filter.
+2. Select a sport, date, or time and verify the matching markers/results.
+3. Create a future event with an approved venue and valid capacity.
+4. Join an event and verify the available-spots count decreases.
+5. Try to join the same event twice and verify the duplicate rejection.
+6. Join the last spot and verify a second player sees the event as full.
+7. Submit repeat join/create requests and verify cooldown or CSRF protection.
+
+## Design changes from A3
+The original design specified MySQL. The implemented deployment uses TiDB Cloud, a MySQL-compatible distributed database. The application keeps the same PDO, repository, and transaction architecture while using Render environment variables and a TiDB port of 4000.
 
 ## Live demonstration
 

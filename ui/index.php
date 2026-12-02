@@ -21,25 +21,40 @@
 
     <main>
 
-        <section class="filters">
-            <label for="sportFilter">Select a sport:</label>
+        <section class="filters" aria-label="Event filters">
+            <div class="filter-field">
+                <label for="sportFilter">Sport</label>
+                <select id="sportFilter">
+                    <option value="all">All Sports</option>
+                    <option value="Soccer">Soccer</option>
+                    <option value="Basketball">Basketball</option>
+                    <option value="Volleyball">Volleyball</option>
+                    <option value="Tennis">Tennis</option>
+                    <option value="Pickleball">Pickleball</option>
+                    <option value="Baseball">Baseball</option>
+                    <option value="Softball">Softball</option>
+                    <option value="Football">Football</option>
+                    <option value="Running">Running</option>
+                    <option value="Cycling">Cycling</option>
+                    <option value="Golf">Golf</option>
+                </select>
+            </div>
 
-            <select id="sportFilter">
-                <option value="all">All Sports</option>
-                <option value="Soccer">Soccer</option>
-                <option value="Basketball">Basketball</option>
-                <option value="Volleyball">Volleyball</option>
-                <option value="Tennis">Tennis</option>
-            </select>
+            <div class="filter-field">
+                <label for="dateFilter">Date</label>
+                <input type="date" id="dateFilter">
+            </div>
 
-            <label for="dateFilter">Date:</label>
-            <input type="date" id="dateFilter">
+            <div class="filter-field">
+                <label for="timeFilter">Time</label>
+                <input type="time" id="timeFilter">
+            </div>
 
-            <label for="timeFilter">Time:</label>
-            <input type="time" id="timeFilter">
-
-            <button id="searchButton">Find Events</button>
-            <button id="resetButton">Reset Filters</button>
+            <div class="filter-actions">
+                <button id="searchButton" type="button">Find Events</button>
+                <button id="resetButton" class="secondary-button" type="button">Reset</button>
+                <a class="primary-button" href="create_event.php">Create Event</a>
+            </div>
         </section>
 
         <p id="eventMessage" role="status">Loading events...</p>
