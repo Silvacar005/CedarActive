@@ -1,10 +1,9 @@
 <?php
+session_start();
 
 require_once __DIR__ . '/../event_catalog_service/EventCatalog.php';
 require_once __DIR__ . '/../event_catalog_service/SportsEvent.php';
 require_once __DIR__ . '/../event_catalog_service/EventLocation.php';
-
-session_start();
 
 $catalog = new EventCatalog();
 $message = '';
