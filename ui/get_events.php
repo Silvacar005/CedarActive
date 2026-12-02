@@ -1,7 +1,10 @@
 <?php
+session_start();
 header('Content-Type: application/json');
 
 require_once __DIR__ . '/../event_catalog_service/EventCatalog.php';
+
+$_SESSION['csrf_token'] ??= bin2hex(random_bytes(32));
 
 try {
     $catalog = new EventCatalog();
@@ -18,6 +21,7 @@ try {
         'message' => empty($events)
             ? 'No events found.'
             : 'Events retrieved successfully.',
+        'csrfToken' => $_SESSION['csrf_token'],
         'events' => $events
     ], JSON_PRETTY_PRINT);
 

@@ -1,4 +1,3 @@
-
 const sportFilter = document.getElementById("sportFilter");
 const dateFilter = document.getElementById("dateFilter");
 const timeFilter = document.getElementById("timeFilter");
@@ -79,6 +78,62 @@ async function loadEvents() {
                 paragraph.textContent = text;
                 details.appendChild(paragraph);
             });
+
+            const joinButton = document.createElement("button");
+            joinButton.type = "button";
+            joinButton.className = "join-button";
+            joinButton.textContent = availableSpots > 0 ? "Join Event" : "Event Full";
+            joinButton.disabled = availableSpots <= 0;
+
+            const joinStatus = document.createElement("p");
+            joinStatus.setAttribute("role", "status");
+
+            joinButton.addEventListener("click", async () => {
+                joinButton.disabled = true;
+                joinStatus.textContent = "Joining...";
+
+                try {
+                    const body = new URLSearchParams({
+                        event_id: event.eventId,
+                        csrf_token: data.csrfToken
+                    });
+
+                    const response = await fetch("join_event.php", {
+                        method: "POST",
+                        headers: {"Content-Type": "application/x-www-form-urlencoded"},
+                        body: body.toString()
+                    });
+
+                    const result = await response.json();
+                    joinStatus.textContent = result.message;
+
+                    if (result.success) {
+                        joinButton.textContent = "Joined";
+                        const spotsParagraph = Array.from(details.querySelectorAll("p"))
+                            .find(paragraph => paragraph.textContent.startsWith("Available spots:"));
+                        if (spotsParagraph) {
+                            spotsParagraph.textContent = "Available spots: " + result.availableSpots;
+                        }
+                    } else {
+                        joinButton.disabled =
+                            result.message === "This event is full." ||
+                            result.message === "You already joined this event.";
+                        if (result.message === "This event is full.") {
+                            joinButton.textContent = "Event Full";
+                        }
+                        if (result.message === "You already joined this event.") {
+                            joinButton.textContent = "Joined";
+                        }
+                    }
+                } catch (error) {
+                    joinStatus.textContent = "Unable to join the event.";
+                    joinButton.disabled = false;
+                    console.error(error);
+                }
+            });
+
+            details.appendChild(joinButton);
+            details.appendChild(joinStatus);
 
             marker.bindPopup(details);
             marker.addTo(eventMarkers);
