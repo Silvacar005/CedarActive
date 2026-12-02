@@ -39,4 +39,54 @@ class EventRepository
 
         return $events;
     }
+
+        public function getAllLocations(): array
+    {
+        $pdo = Database::connect();
+
+        $stmt = $pdo->query("
+            SELECT location_id, name, address,
+                latitude, longitude
+            FROM locations
+            ORDER BY name
+        ");
+
+        return $stmt->fetchAll();
+    }
+
+        public function createEvent(SportsEvent $event): bool
+    {
+        $pdo = Database::connect();
+
+        $sql = "
+            INSERT INTO sports_events
+            (
+                sport,
+                location_id,
+                event_date,
+                event_time,
+                max_players,
+                participant_count
+            )
+            VALUES
+            (
+                :sport,
+                :location_id,
+                :event_date,
+                :event_time,
+                :max_players,
+                0
+            )
+        ";
+
+        $stmt = $pdo->prepare($sql);
+
+        return $stmt->execute([
+            'sport' => $event->sport,
+            'location_id' => $event->location->locationId,
+            'event_date' => $event->date,
+            'event_time' => $event->time,
+            'max_players' => $event->maxPlayers
+        ]);
+    }
 }
