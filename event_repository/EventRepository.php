@@ -1,6 +1,6 @@
-
 <?php
 
+require_once __DIR__ . '/../config/Database.php';
 require_once __DIR__ . '/../event_catalog_service/SportsEvent.php';
 require_once __DIR__ . '/../event_catalog_service/EventLocation.php';
 
@@ -8,31 +8,48 @@ class EventRepository
 {
     public function getAllEvents(): array
     {
-        $json = file_get_contents(__DIR__ . '/events.json');
+        $pdo = Database::connect();
 
-        if ($json === false) {
-            throw new RuntimeException("Unable to read events.");
-        }
+        $sql = "
+            SELECT
+                e.event_id,
+                e.sport,
+                e.event_date,
+                e.event_time,
+                e.max_players,
+                e.participant_count,
+                l.location_id,
+                l.name,
+                l.address,
+                l.latitude,
+                l.longitude
+            FROM sports_events e
+            JOIN locations l
+                ON e.location_id = l.location_id
+            ORDER BY e.event_date, e.event_time
+        ";
 
-        $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        $stmt = $pdo->query($sql);
+        $rows = $stmt->fetchAll();
+
         $events = [];
 
-        foreach ($data as $item) {
+        foreach ($rows as $row) {
             $location = new EventLocation(
-                $item['location']['locationId'],
-                $item['location']['name'],
-                $item['location']['address'],
-                $item['location']['latitude'],
-                $item['location']['longitude']
+                (string) $row['location_id'],
+                $row['name'],
+                $row['address'],
+                (float) $row['latitude'],
+                (float) $row['longitude']
             );
 
             $events[] = new SportsEvent(
-                $item['eventId'],
-                $item['sport'],
-                $item['date'],
-                $item['time'],
-                $item['maxPlayers'],
-                $item['participantCount'],
+                (string) $row['event_id'],
+                $row['sport'],
+                $row['event_date'],
+                substr($row['event_time'], 0, 5),
+                (int) $row['max_players'],
+                (int) $row['participant_count'],
                 $location
             );
         }
@@ -40,13 +57,13 @@ class EventRepository
         return $events;
     }
 
-        public function getAllLocations(): array
+    public function getAllLocations(): array
     {
         $pdo = Database::connect();
 
         $stmt = $pdo->query("
             SELECT location_id, name, address,
-                latitude, longitude
+                   latitude, longitude
             FROM locations
             ORDER BY name
         ");
@@ -54,7 +71,7 @@ class EventRepository
         return $stmt->fetchAll();
     }
 
-        public function createEvent(SportsEvent $event): bool
+    public function createEvent(SportsEvent $event): bool
     {
         $pdo = Database::connect();
 
