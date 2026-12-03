@@ -17,7 +17,8 @@ async function loadEvents() {
     try {
 
         const response = await fetch(
-            "get_events.php?sport=" + encodeURIComponent(sport)
+            "get_events.php?sport=" + encodeURIComponent(sport),
+            { cache: "no-store" }
         );
 
         if (!response.ok) {
@@ -30,6 +31,18 @@ async function loadEvents() {
             throw new Error(data.message);
         }
 
+        // Get the current date and time in Utah.
+        const now = new Intl.DateTimeFormat("sv-SE", {
+            timeZone: "America/Denver",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23"
+        }).format(new Date());
+
+        // Filter upcoming events.
         const filteredEvents = data.events.filter(event => {
 
             const matchesDate =
@@ -38,104 +51,123 @@ async function loadEvents() {
             const matchesTime =
                 !time || event.time === time;
 
-            return matchesDate && matchesTime;
+            const isUpcoming =
+                event.date + " " + event.time > now;
+
+            return matchesDate &&
+                   matchesTime &&
+                   isUpcoming;
         });
 
         if (filteredEvents.length === 0) {
+
             eventMessage.textContent = "No events found.";
             return;
         }
 
-        eventMessage.textContent =
-            filteredEvents.length + " sports event(s) found.";
+        // Group events by their location ID.
+        const groupedLocations = new Map();
 
         filteredEvents.forEach(event => {
 
-            const availableSpots =
-                event.maxPlayers - event.participantCount;
+            const locationId =
+                String(event.location.locationId);
+
+            if (!groupedLocations.has(locationId)) {
+
+                groupedLocations.set(locationId, {
+                    location: event.location,
+                    events: []
+                });
+            }
+
+            groupedLocations.get(locationId).events.push(event);
+        });
+
+        eventMessage.textContent =
+            filteredEvents.length +
+            " sports event(s) found at " +
+            groupedLocations.size +
+            " location(s).";
+
+        // Create one marker for each location.
+        groupedLocations.forEach(group => {
+
+            const location = group.location;
 
             const marker = L.marker([
-                event.location.latitude,
-                event.location.longitude
+                location.latitude,
+                location.longitude
             ]);
 
-            const details = document.createElement("div");
+            const popup = document.createElement("div");
 
-            const title = document.createElement("h3");
-            title.textContent = event.sport;
-            details.appendChild(title);
+            const locationTitle =
+                document.createElement("h3");
 
-            const information = [
-                "Location: " + event.location.name,
-                "Address: " + event.location.address,
-                "Date: " + event.date,
-                "Time: " + event.time,
-                "Available spots: " + availableSpots
-            ];
+            locationTitle.textContent = location.name;
+            popup.appendChild(locationTitle);
 
-            information.forEach(text => {
-                const paragraph = document.createElement("p");
-                paragraph.textContent = text;
-                details.appendChild(paragraph);
+            const address = document.createElement("p");
+
+            address.textContent =
+                location.address || "";
+
+            popup.appendChild(address);
+
+            const eventCount =
+                document.createElement("p");
+
+            eventCount.textContent =
+                group.events.length +
+                " upcoming sports event(s)";
+
+            popup.appendChild(eventCount);
+
+            // Display every event at this location.
+            group.events.forEach(event => {
+
+                const divider =
+                    document.createElement("hr");
+
+                popup.appendChild(divider);
+
+                const details = createEventDetails(
+                    event,
+                    data.csrfToken
+                );
+
+                popup.appendChild(details);
             });
 
-            const joinButton = document.createElement("button");
-            joinButton.type = "button";
-            joinButton.className = "join-button";
-            joinButton.textContent = availableSpots > 0 ? "Join Event" : "Event Full";
-            joinButton.disabled = availableSpots <= 0;
+            // Allow users to create another event here.
+            const divider = document.createElement("hr");
+            popup.appendChild(divider);
 
-            const joinStatus = document.createElement("p");
-            joinStatus.setAttribute("role", "status");
+            const createButton =
+                document.createElement("button");
 
-            joinButton.addEventListener("click", async () => {
-                joinButton.disabled = true;
-                joinStatus.textContent = "Joining...";
+            createButton.type = "button";
+            createButton.className = "join-button";
+            createButton.textContent = "Create Event Here";
 
-                try {
-                    const body = new URLSearchParams({
-                        event_id: event.eventId,
-                        csrf_token: data.csrfToken
-                    });
+            createButton.addEventListener("click", () => {
 
-                    const response = await fetch("join_event.php", {
-                        method: "POST",
-                        headers: {"Content-Type": "application/x-www-form-urlencoded"},
-                        body: body.toString()
-                    });
+                const params = new URLSearchParams({
+                    location_id: location.locationId
+                });
 
-                    const result = await response.json();
-                    joinStatus.textContent = result.message;
-
-                    if (result.success) {
-                        joinButton.textContent = "Joined";
-                        const spotsParagraph = Array.from(details.querySelectorAll("p"))
-                            .find(paragraph => paragraph.textContent.startsWith("Available spots:"));
-                        if (spotsParagraph) {
-                            spotsParagraph.textContent = "Available spots: " + result.availableSpots;
-                        }
-                    } else {
-                        joinButton.disabled =
-                            result.message === "This event is full." ||
-                            result.message === "You already joined this event.";
-                        if (result.message === "This event is full.") {
-                            joinButton.textContent = "Event Full";
-                        }
-                        if (result.message === "You already joined this event.") {
-                            joinButton.textContent = "Joined";
-                        }
-                    }
-                } catch (error) {
-                    joinStatus.textContent = "Unable to join the event.";
-                    joinButton.disabled = false;
-                    console.error(error);
-                }
+                window.location.href =
+                    "create_event.php?" + params.toString();
             });
 
-            details.appendChild(joinButton);
-            details.appendChild(joinStatus);
+            popup.appendChild(createButton);
 
-            marker.bindPopup(details);
+            marker.bindPopup(popup, {
+                maxWidth: 320,
+                maxHeight: 350
+            });
+
             marker.addTo(eventMarkers);
         });
 
@@ -146,6 +178,126 @@ async function loadEvents() {
 
         console.error(error);
     }
+}
+
+// Create the details and join button for an individual event.
+function createEventDetails(event, csrfToken) {
+
+    const availableSpots =
+        event.maxPlayers - event.participantCount;
+
+    const details = document.createElement("div");
+
+    const title = document.createElement("h4");
+
+    title.textContent = event.sport;
+    details.appendChild(title);
+
+    const information = [
+        "Date: " + event.date,
+        "Time: " + event.time,
+        "Available spots: " + availableSpots
+    ];
+
+    information.forEach(text => {
+
+        const paragraph = document.createElement("p");
+
+        paragraph.textContent = text;
+        details.appendChild(paragraph);
+    });
+
+    const joinButton = document.createElement("button");
+
+    joinButton.type = "button";
+    joinButton.className = "join-button";
+
+    joinButton.textContent =
+        availableSpots > 0 ? "Join Event" : "Event Full";
+
+    joinButton.disabled = availableSpots <= 0;
+
+    const joinStatus = document.createElement("p");
+
+    joinStatus.setAttribute("role", "status");
+
+    // Preserve the existing event joining functionality.
+    joinButton.addEventListener("click", async () => {
+
+        joinButton.disabled = true;
+        joinStatus.textContent = "Joining...";
+
+        try {
+
+            const body = new URLSearchParams({
+                event_id: event.eventId,
+                csrf_token: csrfToken
+            });
+
+            const response = await fetch("join_event.php", {
+                method: "POST",
+                headers: {
+                    "Content-Type":
+                        "application/x-www-form-urlencoded"
+                },
+                body: body.toString()
+            });
+
+            const result = await response.json();
+
+            joinStatus.textContent = result.message;
+
+            if (result.success) {
+
+                joinButton.textContent = "Joined";
+
+                const spotsParagraph =
+                    Array.from(details.querySelectorAll("p"))
+                    .find(paragraph =>
+                        paragraph.textContent.startsWith(
+                            "Available spots:"
+                        )
+                    );
+
+                if (spotsParagraph) {
+
+                    spotsParagraph.textContent =
+                        "Available spots: " +
+                        result.availableSpots;
+                }
+
+            } else {
+
+                joinButton.disabled =
+                    result.message === "This event is full." ||
+                    result.message === "You already joined this event.";
+
+                if (result.message === "This event is full.") {
+
+                    joinButton.textContent = "Event Full";
+                }
+
+                if (result.message === "You already joined this event.") {
+
+                    joinButton.textContent = "Joined";
+                }
+            }
+
+        } catch (error) {
+
+            joinStatus.textContent =
+                "Unable to join the event.";
+
+            joinButton.disabled = false;
+
+            console.error(error);
+        }
+    });
+
+    details.appendChild(joinButton);
+    details.appendChild(joinStatus);
+
+    return details;
 }
 
 searchButton.addEventListener("click", loadEvents);
