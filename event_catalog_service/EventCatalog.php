@@ -4,6 +4,7 @@ require_once __DIR__ . '/../event_repository/EventRepository.php';
 require_once __DIR__ . '/EventFilter.php';
 require_once __DIR__ . '/SportsEvent.php';
 require_once __DIR__ . '/EventLocation.php';
+require_once __DIR__ . '/IronCountyBoundary.php';
 
 class EventCatalog
 {
@@ -74,7 +75,7 @@ class EventCatalog
             );
         }
 
-        // Validate the maximum number of players.
+        // Validate player capacity.
         if ($event->maxPlayers < 2 || $event->maxPlayers > 100) {
             throw new InvalidArgumentException(
                 "Capacity must be between 2 and 100."
@@ -90,7 +91,7 @@ class EventCatalog
             $timezone
         );
 
-        // Validate the event date and time.
+        // Only allow future events.
         if (
             $dateTime === false ||
             $dateTime->format('Y-m-d H:i') !==
@@ -102,26 +103,84 @@ class EventCatalog
             );
         }
 
-        // Verify that the location exists in the database.
-        $validLocation = false;
+        // Check whether the location already exists.
+        if ($event->location->locationId !== '') {
 
-        foreach ($this->repository->getAllLocations() as $location) {
-            if (
-                (string) $location['location_id'] ===
-                (string) $event->location->locationId
-            ) {
-                $validLocation = true;
-                break;
+            $validLocation = false;
+
+            foreach ($this->repository->getAllLocations() as $row) {
+
+                if (
+                    (string) $row['location_id'] ===
+                    (string) $event->location->locationId
+                ) {
+
+                    // Use trusted database location information.
+                    $event->location = new EventLocation(
+                        (string) $row['location_id'],
+                        $row['name'],
+                        $row['address'],
+                        (float) $row['latitude'],
+                        (float) $row['longitude']
+                    );
+
+                    $validLocation = true;
+                    break;
+                }
+            }
+
+            if (!$validLocation) {
+                throw new InvalidArgumentException(
+                    "Invalid location selected."
+                );
             }
         }
 
-        if (!$validLocation) {
-            throw new InvalidArgumentException(
-                "Please select an approved location."
-            );
-        }
+        // Validate both new and existing locations.
+        $this->validateMapLocation($event->location);
 
         // Save the event to TiDB Cloud.
         return $this->repository->createEvent($event);
+    }
+
+    private function validateMapLocation(
+        EventLocation $location
+    ): void
+    {
+        $latitude = $location->latitude;
+        $longitude = $location->longitude;
+
+        // Validate geographic coordinates.
+        if (
+            !is_finite($latitude) ||
+            !is_finite($longitude) ||
+            $latitude < -90 ||
+            $latitude > 90 ||
+            $longitude < -180 ||
+            $longitude > 180
+        ) {
+            throw new InvalidArgumentException(
+                "Invalid map coordinates."
+            );
+        }
+
+        // Only allow events inside Iron County.
+        if (!IronCountyBoundary::contains(
+            $latitude,
+            $longitude
+        )) {
+            throw new InvalidArgumentException(
+                "Sports events must be located inside Iron County, Utah."
+            );
+        }
+
+        // Validate the location name.
+        $name = trim($location->name);
+
+        if ($name === '' || strlen($name) > 100) {
+            throw new InvalidArgumentException(
+                "Enter a valid location name."
+            );
+        }
     }
 }
