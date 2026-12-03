@@ -5,7 +5,18 @@ const searchButton = document.getElementById("searchButton");
 const resetButton = document.getElementById("resetButton");
 const eventMessage = document.getElementById("eventMessage");
 
+let savedPlayerName = "";
+let joinedEventIds = new Set();
+let loadVersion = 0;
+let participationPending = false;
+
 async function loadEvents() {
+
+    if (participationPending) {
+        return;
+    }
+
+    const version = ++loadVersion;
 
     const sport = sportFilter.value;
     const date = dateFilter.value;
@@ -27,9 +38,19 @@ async function loadEvents() {
 
         const data = await response.json();
 
+        if (version !== loadVersion) {
+            return;
+        }
+
         if (!data.success) {
             throw new Error(data.message);
         }
+
+        savedPlayerName = data.playerName || "";
+
+        joinedEventIds = new Set(
+            (data.joinedEventIds || []).map(String)
+        );
 
         // Get the current date and time in Utah.
         const now = new Intl.DateTimeFormat("sv-SE", {
@@ -39,20 +60,29 @@ async function loadEvents() {
             day: "2-digit",
             hour: "2-digit",
             minute: "2-digit",
+            second: "2-digit",
             hourCycle: "h23"
         }).format(new Date());
 
         // Filter upcoming events.
         const filteredEvents = data.events.filter(event => {
 
+            const eventTime =
+                String(event.time).substring(0, 5);
+
+            const fullTime =
+                String(event.time).length === 5
+                    ? event.time + ":00"
+                    : event.time;
+
             const matchesDate =
                 !date || event.date === date;
 
             const matchesTime =
-                !time || event.time === time;
+                !time || eventTime === time.substring(0, 5);
 
             const isUpcoming =
-                event.date + " " + event.time > now;
+                event.date + " " + fullTime > now;
 
             return matchesDate &&
                    matchesTime &&
@@ -65,7 +95,7 @@ async function loadEvents() {
             return;
         }
 
-        // Group events by their location ID.
+        // Group events by location.
         const groupedLocations = new Map();
 
         filteredEvents.forEach(event => {
@@ -110,13 +140,11 @@ async function loadEvents() {
 
             const address = document.createElement("p");
 
-            address.textContent =
-                location.address || "";
+            address.textContent = location.address || "";
 
             popup.appendChild(address);
 
-            const eventCount =
-                document.createElement("p");
+            const eventCount = document.createElement("p");
 
             eventCount.textContent =
                 group.events.length +
@@ -173,6 +201,10 @@ async function loadEvents() {
 
     } catch (error) {
 
+        if (version !== loadVersion) {
+            return;
+        }
+
         eventMessage.textContent =
             "Unable to load sports events.";
 
@@ -180,11 +212,18 @@ async function loadEvents() {
     }
 }
 
-// Create the details and join button for an individual event.
+// Create the details and participation controls.
 function createEventDetails(event, csrfToken) {
 
-    const availableSpots =
-        event.maxPlayers - event.participantCount;
+    const eventId = String(event.eventId);
+
+    let availableSpots = Math.max(
+        0,
+        Number(event.maxPlayers) -
+        Number(event.participantCount)
+    );
+
+    let isJoined = joinedEventIds.has(eventId);
 
     const details = document.createElement("div");
 
@@ -193,48 +232,158 @@ function createEventDetails(event, csrfToken) {
     title.textContent = event.sport;
     details.appendChild(title);
 
-    const information = [
-        "Date: " + event.date,
-        "Time: " + event.time,
-        "Available spots: " + availableSpots
-    ];
+    const dateParagraph = document.createElement("p");
 
-    information.forEach(text => {
+    dateParagraph.textContent = "Date: " + event.date;
+    details.appendChild(dateParagraph);
 
-        const paragraph = document.createElement("p");
+    const timeParagraph = document.createElement("p");
 
-        paragraph.textContent = text;
-        details.appendChild(paragraph);
+    timeParagraph.textContent = "Time: " + event.time;
+    details.appendChild(timeParagraph);
+
+    const spotsParagraph = document.createElement("p");
+
+    details.appendChild(spotsParagraph);
+
+    // Player name field.
+    const nameContainer = document.createElement("div");
+
+    nameContainer.style.marginBottom = "10px";
+
+    const nameLabel = document.createElement("label");
+
+    nameLabel.textContent = "Your name";
+    nameLabel.htmlFor = "player-name-" + eventId;
+    nameLabel.style.display = "block";
+    nameLabel.style.marginBottom = "5px";
+
+    const nameInput = document.createElement("input");
+
+    nameInput.type = "text";
+    nameInput.id = "player-name-" + eventId;
+    nameInput.placeholder = "Enter your name";
+    nameInput.maxLength = 100;
+    nameInput.autocomplete = "name";
+    nameInput.value = savedPlayerName;
+
+    nameInput.style.width = "100%";
+    nameInput.style.padding = "8px";
+    nameInput.style.boxSizing = "border-box";
+    nameInput.style.border = "1px solid #ccc";
+    nameInput.style.borderRadius = "5px";
+
+    nameInput.addEventListener("focus", () => {
+
+        if (!nameInput.value.trim()) {
+            nameInput.value = savedPlayerName;
+        }
     });
 
-    const joinButton = document.createElement("button");
+    nameContainer.appendChild(nameLabel);
+    nameContainer.appendChild(nameInput);
 
-    joinButton.type = "button";
-    joinButton.className = "join-button";
+    details.appendChild(nameContainer);
 
-    joinButton.textContent =
-        availableSpots > 0 ? "Join Event" : "Event Full";
+    // Join or Leave button.
+    const participationButton =
+        document.createElement("button");
 
-    joinButton.disabled = availableSpots <= 0;
+    participationButton.type = "button";
+    participationButton.className = "join-button";
 
-    const joinStatus = document.createElement("p");
+    details.appendChild(participationButton);
 
-    joinStatus.setAttribute("role", "status");
+    const participationStatus =
+        document.createElement("p");
 
-    // Preserve the existing event joining functionality.
-    joinButton.addEventListener("click", async () => {
+    participationStatus.setAttribute("role", "status");
+    participationStatus.style.marginTop = "8px";
 
-        joinButton.disabled = true;
-        joinStatus.textContent = "Joining...";
+    details.appendChild(participationStatus);
+
+    function updateDisplay() {
+
+        spotsParagraph.textContent =
+            "Available spots: " + availableSpots;
+
+        nameContainer.hidden =
+            isJoined || availableSpots <= 0;
+
+        if (isJoined) {
+
+            participationButton.textContent = "Leave Event";
+            participationButton.style.backgroundColor = "#b91c1c";
+            participationButton.style.color = "#ffffff";
+            participationButton.disabled = false;
+
+        } else if (availableSpots <= 0) {
+
+            participationButton.textContent = "Event Full";
+            participationButton.style.backgroundColor = "";
+            participationButton.style.color = "";
+            participationButton.disabled = true;
+
+        } else {
+
+            participationButton.textContent = "Join Event";
+            participationButton.style.backgroundColor = "";
+            participationButton.style.color = "";
+            participationButton.disabled = false;
+        }
+    }
+
+    participationButton.addEventListener("click", async () => {
+
+        if (participationPending) {
+
+            participationStatus.textContent =
+                "Please wait for the current request.";
+
+            return;
+        }
+
+        const leaving = isJoined;
+        const playerName = nameInput.value.trim();
+
+        if (!leaving && !playerName) {
+
+            participationStatus.textContent =
+                "Please enter your name.";
+
+            participationStatus.style.color = "#b91c1c";
+
+            nameInput.focus();
+            return;
+        }
+
+        participationPending = true;
+
+        participationButton.disabled = true;
+        nameInput.disabled = true;
+        searchButton.disabled = true;
+        resetButton.disabled = true;
+
+        participationStatus.style.color = "";
+
+        participationStatus.textContent =
+            leaving ? "Leaving event..." : "Joining event...";
 
         try {
 
             const body = new URLSearchParams({
-                event_id: event.eventId,
+                event_id: eventId,
                 csrf_token: csrfToken
             });
 
-            const response = await fetch("join_event.php", {
+            if (!leaving) {
+                body.set("player_name", playerName);
+            }
+
+            const endpoint =
+                leaving ? "leave_event.php" : "join_event.php";
+
+            const response = await fetch(endpoint, {
                 method: "POST",
                 headers: {
                     "Content-Type":
@@ -245,57 +394,99 @@ function createEventDetails(event, csrfToken) {
 
             const result = await response.json();
 
-            joinStatus.textContent = result.message;
+            participationStatus.textContent =
+                result.message || "Unable to process request.";
 
-            if (result.success) {
+            if (response.ok && result.success) {
 
-                joinButton.textContent = "Joined";
+                isJoined = result.joined === true;
 
-                const spotsParagraph =
-                    Array.from(details.querySelectorAll("p"))
-                    .find(paragraph =>
-                        paragraph.textContent.startsWith(
-                            "Available spots:"
-                        )
-                    );
+                availableSpots = Math.max(
+                    0,
+                    Number(result.availableSpots)
+                );
 
-                if (spotsParagraph) {
+                event.participantCount =
+                    Number(result.participantCount);
 
-                    spotsParagraph.textContent =
-                        "Available spots: " +
-                        result.availableSpots;
+                if (isJoined) {
+
+                    joinedEventIds.add(eventId);
+
+                    savedPlayerName =
+                        result.playerName || playerName;
+
+                    nameInput.value = savedPlayerName;
+
+                    participationStatus.textContent =
+                        "Successfully joined as " +
+                        savedPlayerName + "!";
+
+                } else {
+
+                    joinedEventIds.delete(eventId);
+
+                    participationStatus.textContent =
+                        "You successfully left the event.";
                 }
+
+                participationStatus.style.color = "#15803d";
 
             } else {
 
-                joinButton.disabled =
-                    result.message === "This event is full." ||
-                    result.message === "You already joined this event.";
+                participationStatus.style.color = "#b91c1c";
 
                 if (result.message === "This event is full.") {
-
-                    joinButton.textContent = "Event Full";
+                    availableSpots = 0;
                 }
 
-                if (result.message === "You already joined this event.") {
+                if (
+                    result.message ===
+                    "You already joined this event."
+                ) {
+                    isJoined = true;
+                    joinedEventIds.add(eventId);
+                }
 
-                    joinButton.textContent = "Joined";
+                if (
+                    result.message ===
+                    "You have not joined this event."
+                ) {
+                    isJoined = false;
+                    joinedEventIds.delete(eventId);
                 }
             }
 
         } catch (error) {
 
-            joinStatus.textContent =
-                "Unable to join the event.";
+            participationStatus.textContent =
+                "Unable to confirm the request. Refresh the page.";
 
-            joinButton.disabled = false;
+            participationStatus.style.color = "#b91c1c";
 
             console.error(error);
+
+        } finally {
+
+            participationPending = false;
+
+            nameInput.disabled = false;
+            searchButton.disabled = false;
+            resetButton.disabled = false;
+
+            updateDisplay();
         }
     });
 
-    details.appendChild(joinButton);
-    details.appendChild(joinStatus);
+    if (isJoined) {
+
+        participationStatus.textContent =
+            "You have joined this event.";
+
+        participationStatus.style.color = "#15803d";
+    }
+
+    updateDisplay();
 
     return details;
 }
