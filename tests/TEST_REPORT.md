@@ -16,7 +16,7 @@ This plan uses database-free PHPUnit unit tests for domain validation and reposi
 | AT-06 | US-2 / FR-3, FR-5 | Leave the event joined in AT-05. | Leave succeeds and available spots increase by one. | NOT RUN | NOT RUN |
 | AT-07 | US-2 / FR-3 | Join the same event twice in one session. | Duplicate join is rejected. | NOT RUN | NOT RUN |
 | AT-08 | US-2 / FR-3 | With capacity 2, join using three separate sessions. | Two joins succeed and the third is rejected as full. | NOT RUN | NOT RUN |
-| AT-09 | US-3 / FR-4 | Create a valid future Cedar County event. | POST returns 302 and the event appears on the map. | NOT RUN | NOT RUN |
+| AT-09 | US-3 / FR-4 | Create a valid future Iron County event. | POST returns 302 and the event appears on the map. | NOT RUN | NOT RUN |
 | AT-10 | US-3 / FR-4 | Submit a past date. | Page returns 200 with a validation error and no event. | NOT RUN | NOT RUN |
 | AT-11 | US-3 / FR-4 | Submit Salt Lake City coordinates. | Creation is rejected for being outside Iron County. | NOT RUN | NOT RUN |
 | AT-12 | US-2 / US-3 / FR-3, FR-4 | Repeat joins within 10 seconds and creates within 60 seconds. | Cooldown or invalid-request protections reject repeats. | NOT RUN | NOT RUN |
@@ -33,7 +33,45 @@ This plan uses database-free PHPUnit unit tests for domain validation and reposi
 - `tests/Unit/DomainUnitTest.php::testCreateSportsEventRejectsLocationOutsideIronCounty` — verifies Salt Lake City is rejected.
 - `tests/Unit/DomainUnitTest.php::testFilterEventsBySportReturnsMatchesAndEmptyResult` — verifies matching and empty catalog filters.
 
-Unit-test execution result: **NOT RUN**. PHP 8.3 and Composer are not available in the current terminal, and no unit tests were executed.
+Unit-test execution result: **PASS**. All nine test methods completed successfully, including two data-provided capacity cases, for a total of 10 test cases.
+
+| Metric | Result |
+|---|---|
+| Date | December 13, 2026 |
+| Executed by | Carlos Silva |
+| Environment | Windows PowerShell (database-free unit tests) |
+| PHP | 8.3.37 |
+| Composer | 2.11.4 |
+| PHPUnit | 11.5.58 |
+| Tests passed | 10 / 10 (100%) |
+| Failed tests | 0 |
+| Assertions | 23 |
+| Execution time | 0.062 seconds |
+| Memory usage | 8.00 MB |
+| Pass/Fail | PASS |
+
+Command executed:
+
+```powershell
+php C:\php83\composer.phar test:unit
+```
+
+Recorded PHPUnit output:
+
+```text
+PHPUnit 11.5.58 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.3.37
+Configuration: C:\xampp\htdocs\CedarActive\tests\phpunit.xml
+
+..........                                                        10 / 10 (100%)
+
+Time: 00:00.062, Memory: 8.00 MB
+
+OK (10 tests, 23 assertions)
+```
+
+No changes to the unit test code were required. These results do not establish browser acceptance or NFR-2 performance compliance.
 
 ## NFR-2 Performance Check
 
@@ -47,14 +85,14 @@ Requirement: each valid event creation POST completes in under 2 seconds, all 50
 | P95 | NOT RUN |
 | Maximum | NOT RUN |
 | Date | NOT RUN |
-| Environment | NOT RUN — Docker/PHP runtime and TiDB test app unavailable in this terminal |
+| Environment | NOT RUN — Isolated Docker/TiDB test app has not yet been exercised |
 | Pass/Fail | NOT RUN |
 
 The script is `tests/nfr/nfr_creation_check.py`. It refuses to run unless `DB_NAME=cedaractive_test`.
 
 ## Bugs or Known Issues
 
-- No bugs were found through executed tests because the unit, browser, Docker, TiDB, and NFR test runs are currently `NOT RUN`.
+- No failures were observed in the 10 executed unit test cases. Browser acceptance, Docker/TiDB integration, and NFR performance testing remain `NOT RUN`.
 - `README.md` contains outdated statements that joining and creation are not implemented. The PHP code in `ui/create_event.php`, `ui/join_event.php`, `ui/leave_event.php`, and `participation_repository/ParticipationRepository.php` implements those flows, so the code and implementation status in the upper README sections were treated as authoritative.
 - Browser acceptance testing is required for date/time filtering and past-event hiding because those behaviors execute in `ui/js/events.js`.
 

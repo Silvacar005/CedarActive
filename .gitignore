@@ -20,3 +20,5 @@ vendor/
 # Python cache
 __pycache__/
 *.py[cod]
+# PHPUnit cache
+tests/.phpunit.cache/
