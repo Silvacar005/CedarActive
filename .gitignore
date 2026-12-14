@@ -1,6 +1,7 @@
 # Database credentials
 .env
 .env.local
+.env.test
 
 # IDE files
 .vscode/
@@ -12,3 +13,10 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Composer dependencies
+vendor/
+
+# Python cache
+__pycache__/
+*.py[cod]
