@@ -25,16 +25,63 @@ $sports = [
 
 $_SESSION['csrf_token'] ??= bin2hex(random_bytes(32));
 
+$isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
+$input = $isPost ? $_POST : $_GET;
+
+// Check whether the user selected a location on the map.
+$mapSelected =
+    isset($input['latitude']) ||
+    isset($input['longitude']);
+
+$latitude = filter_var(
+    $input['latitude'] ?? '',
+    FILTER_VALIDATE_FLOAT
+);
+
+$longitude = filter_var(
+    $input['longitude'] ?? '',
+    FILTER_VALIDATE_FLOAT
+);
+
+$validCoordinates =
+    $latitude !== false &&
+    $longitude !== false &&
+    is_finite($latitude) &&
+    is_finite($longitude) &&
+    $latitude >= -90 &&
+    $latitude <= 90 &&
+    $longitude >= -180 &&
+    $longitude <= 180;
+
+$locationName = $input['location_name'] ?? '';
+$locationId = $input['location_id'] ?? '';
+
 try {
+
     $locations = $catalog->getAvailableLocations();
 
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if ($mapSelected && !$validCoordinates) {
+        throw new InvalidArgumentException(
+            "Invalid map coordinates. Please return to the map."
+        );
+    }
 
-        if (!is_string($_POST['csrf_token'] ?? null) ||
-            !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
-            throw new InvalidArgumentException("Invalid request.");
+    if ($isPost) {
+
+        // Protect against invalid requests.
+        if (
+            !is_string($_POST['csrf_token'] ?? null) ||
+            !hash_equals(
+                $_SESSION['csrf_token'],
+                $_POST['csrf_token']
+            )
+        ) {
+            throw new InvalidArgumentException(
+                "Invalid request."
+            );
         }
 
+        // Prevent repeated event submissions.
         if (time() - ($_SESSION['last_event'] ?? 0) < 60) {
             throw new InvalidArgumentException(
                 "Please wait one minute before creating another event."
@@ -42,7 +89,6 @@ try {
         }
 
         $sport = $_POST['sport'] ?? '';
-        $locationId = $_POST['location_id'] ?? '';
         $date = $_POST['date'] ?? '';
         $time = $_POST['time'] ?? '';
 
@@ -51,11 +97,13 @@ try {
             FILTER_VALIDATE_INT
         );
 
-        if (!is_string($sport) ||
-            !is_string($locationId) ||
+        if (
+            !is_string($sport) ||
             !is_string($date) ||
             !is_string($time) ||
-            $maxPlayers === false) {
+            !is_string($locationId) ||
+            $maxPlayers === false
+        ) {
             throw new InvalidArgumentException(
                 "Invalid event information."
             );
@@ -63,19 +111,53 @@ try {
 
         $selectedLocation = null;
 
-        foreach ($locations as $row) {
+        if ($mapSelected) {
 
-            if ((string) $row['location_id'] === $locationId) {
-
-                $selectedLocation = new EventLocation(
-                    (string) $row['location_id'],
-                    $row['name'],
-                    $row['address'],
-                    (float) $row['latitude'],
-                    (float) $row['longitude']
+            // Create a location from the selected map coordinates.
+            if (!is_string($locationName)) {
+                throw new InvalidArgumentException(
+                    "Invalid location name."
                 );
+            }
 
-                break;
+            $locationName = trim($locationName);
+
+            if (
+                $locationName === '' ||
+                strlen($locationName) > 100
+            ) {
+                throw new InvalidArgumentException(
+                    "Enter a valid location name."
+                );
+            }
+
+            $selectedLocation = new EventLocation(
+                '',
+                $locationName,
+                'Iron County, Utah',
+                round($latitude, 7),
+                round($longitude, 7)
+            );
+
+        } else {
+
+            // Find an existing location.
+            foreach ($locations as $row) {
+
+                if (
+                    (string) $row['location_id'] === $locationId
+                ) {
+
+                    $selectedLocation = new EventLocation(
+                        (string) $row['location_id'],
+                        $row['name'],
+                        $row['address'],
+                        (float) $row['latitude'],
+                        (float) $row['longitude']
+                    );
+
+                    break;
+                }
             }
         }
 
@@ -85,6 +167,7 @@ try {
             );
         }
 
+        // Create the sports event.
         $event = new SportsEvent(
             '',
             $sport,
@@ -95,6 +178,7 @@ try {
             $selectedLocation
         );
 
+        // Save the event and location to TiDB.
         if ($catalog->createSportsEvent($event)) {
 
             $_SESSION['last_event'] = time();
@@ -104,7 +188,9 @@ try {
             exit;
         }
 
-        throw new RuntimeException("Event creation failed.");
+        throw new RuntimeException(
+            "Event creation failed."
+        );
     }
 
     if (!empty($_SESSION['event_created'])) {
@@ -129,7 +215,11 @@ $locations = $locations ?? [];
 
 function escape(string $value): string
 {
-    return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+    return htmlspecialchars(
+        $value,
+        ENT_QUOTES,
+        'UTF-8'
+    );
 }
 
 $today = new DateTimeImmutable(
@@ -179,7 +269,15 @@ $today = new DateTimeImmutable(
 
     <?php endif; ?>
 
-    <form method="POST">
+    <?php if ($success): ?>
+
+        <p>
+            <a href="index.php">View Event on Map</a>
+        </p>
+
+    <?php endif; ?>
+
+    <form method="POST" action="create_event.php">
 
         <input type="hidden"
                name="csrf_token"
@@ -201,21 +299,76 @@ $today = new DateTimeImmutable(
 
         </select>
 
-        <label for="location_id">Location</label>
+        <?php if ($mapSelected && $validCoordinates): ?>
 
-        <select id="location_id" name="location_id" required>
+            <h3>Selected Map Location</h3>
 
-            <option value="">Select a location</option>
+            <input type="hidden"
+                   name="latitude"
+                   value="<?= escape(number_format($latitude, 7, '.', '')) ?>">
 
-            <?php foreach ($locations as $location): ?>
+            <input type="hidden"
+                   name="longitude"
+                   value="<?= escape(number_format($longitude, 7, '.', '')) ?>">
 
-                <option value="<?= escape((string) $location['location_id']) ?>">
-                    <?= escape($location['name']) ?>
-                </option>
+            <p>
+                Latitude: <?= escape((string) $latitude) ?>
+            </p>
 
-            <?php endforeach; ?>
+            <p>
+                Longitude: <?= escape((string) $longitude) ?>
+            </p>
 
-        </select>
+            <label for="location_name">
+                Location Name
+            </label>
+
+            <input type="text"
+                   id="location_name"
+                   name="location_name"
+                   placeholder="Example: Soccer field at the park"
+                   value="<?= escape(is_string($locationName) ? $locationName : '') ?>"
+                   maxlength="100"
+                   required>
+
+            <p>
+                <a href="index.php">Change Map Location</a>
+            </p>
+
+        <?php elseif (!$mapSelected): ?>
+
+            <label for="location_id">Location</label>
+
+            <select id="location_id"
+                    name="location_id"
+                    required>
+
+                <option value="">Select a location</option>
+
+                <?php foreach ($locations as $location): ?>
+
+                    <option
+                        value="<?= escape((string) $location['location_id']) ?>"
+                        <?= (string) $location['location_id'] === $locationId ? 'selected' : '' ?>
+                    >
+                        <?= escape($location['name']) ?>
+                    </option>
+
+                <?php endforeach; ?>
+
+            </select>
+
+            <p>
+                <a href="index.php">
+                    Or select a new location on the map
+                </a>
+            </p>
+
+        <?php else: ?>
+
+            <p>Please return to the map and select a valid location.</p>
+
+        <?php endif; ?>
 
         <label for="date">Event Date</label>
 
@@ -241,7 +394,10 @@ $today = new DateTimeImmutable(
                max="100"
                required>
 
-        <button type="submit">Create Event</button>
+        <button type="submit"
+            <?= $mapSelected && !$validCoordinates ? 'disabled' : '' ?>>
+            Create Event
+        </button>
 
     </form>
 

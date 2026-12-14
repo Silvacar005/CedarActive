@@ -35,6 +35,7 @@ class EventRepository
         $events = [];
 
         foreach ($rows as $row) {
+
             $location = new EventLocation(
                 (string) $row['location_id'],
                 $row['name'],
@@ -75,35 +76,118 @@ class EventRepository
     {
         $pdo = Database::connect();
 
-        $sql = "
-            INSERT INTO sports_events
-            (
-                sport,
-                location_id,
-                event_date,
-                event_time,
-                max_players,
-                participant_count
-            )
-            VALUES
-            (
-                :sport,
-                :location_id,
-                :event_date,
-                :event_time,
-                :max_players,
-                0
-            )
-        ";
+        $pdo->beginTransaction();
 
-        $stmt = $pdo->prepare($sql);
+        try {
 
-        return $stmt->execute([
-            'sport' => $event->sport,
-            'location_id' => $event->location->locationId,
-            'event_date' => $event->date,
-            'event_time' => $event->time,
-            'max_players' => $event->maxPlayers
-        ]);
+            $locationId = $event->location->locationId;
+
+            // Create or reuse a map-selected location.
+            if ($locationId === '') {
+
+                $latitude = $event->location->latitude;
+                $longitude = $event->location->longitude;
+
+                // Check whether the location already exists.
+                $stmt = $pdo->prepare("
+                    SELECT location_id
+                    FROM locations
+                    WHERE latitude = :latitude
+                    AND longitude = :longitude
+                    LIMIT 1
+                ");
+
+                $stmt->execute([
+                    'latitude' => $latitude,
+                    'longitude' => $longitude
+                ]);
+
+                $existingLocation = $stmt->fetch();
+
+                if ($existingLocation) {
+
+                    // Reuse the existing location.
+                    $locationId =
+                        $existingLocation['location_id'];
+
+                } else {
+
+                    // Create a new location.
+                    $stmt = $pdo->prepare("
+                        INSERT INTO locations
+                        (
+                            name,
+                            address,
+                            latitude,
+                            longitude
+                        )
+                        VALUES
+                        (
+                            :name,
+                            :address,
+                            :latitude,
+                            :longitude
+                        )
+                    ");
+
+                    $stmt->execute([
+                        'name' => $event->location->name,
+                        'address' => $event->location->address,
+                        'latitude' => $latitude,
+                        'longitude' => $longitude
+                    ]);
+
+                    $locationId = $pdo->lastInsertId();
+                }
+            }
+
+            // Save the sports event.
+            $stmt = $pdo->prepare("
+                INSERT INTO sports_events
+                (
+                    sport,
+                    location_id,
+                    event_date,
+                    event_time,
+                    max_players,
+                    participant_count
+                )
+                VALUES
+                (
+                    :sport,
+                    :location_id,
+                    :event_date,
+                    :event_time,
+                    :max_players,
+                    0
+                )
+            ");
+
+            $created = $stmt->execute([
+                'sport' => $event->sport,
+                'location_id' => $locationId,
+                'event_date' => $event->date,
+                'event_time' => $event->time,
+                'max_players' => $event->maxPlayers
+            ]);
+
+            if (!$created) {
+                throw new RuntimeException(
+                    "Unable to create event."
+                );
+            }
+
+            $pdo->commit();
+
+            return true;
+
+        } catch (Throwable $error) {
+
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            throw $error;
+        }
     }
 }
